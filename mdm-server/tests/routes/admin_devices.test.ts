@@ -104,6 +104,43 @@ describe("admin devices", () => {
     expect(html).toContain('action="/devices/udid-1/push"');
   });
 
+  test("show lists the newest 100 command and sync histories, newest first", async () => {
+    await seedDevice("udid-1", "SERIAL1");
+    const base = Date.now();
+    await world.db.insert(mdmCommandHistories).values(
+      Array.from({ length: 105 }, (_, i) => ({
+        deviceIdentifier: "udid-1",
+        requestType: "DeviceInformation",
+        commandUuid: `uuid-${String(i).padStart(3, "0")}`,
+        requestPayload: "<plist>req</plist>",
+        responsePayload: "<plist>res</plist>",
+        createdAt: new Date(base + i * 1000),
+      })),
+    );
+    await world.db.insert(ddmSynchronizationRequestHistories).values(
+      Array.from({ length: 105 }, (_, i) => ({
+        deviceIdentifier: "udid-1",
+        endpoint: `endpoint-${String(i).padStart(3, "0")}`,
+        requestPayload: "{}",
+        responsePayload: "{}",
+        createdAt: new Date(base + i * 1000),
+      })),
+    );
+
+    const response = await world.app.request("/devices/udid-1", { headers: auth() });
+    const html = await response.text();
+
+    const commands = [...html.matchAll(/\/commands\/(uuid-\d{3})/g)].map((m) => m[1]);
+    expect(commands).toHaveLength(100);
+    expect(commands[0]).toBe("uuid-104");
+    expect(commands[99]).toBe("uuid-005");
+
+    const syncs = [...html.matchAll(/(endpoint-\d{3}) - /g)].map((m) => m[1]);
+    expect(syncs).toHaveLength(100);
+    expect(syncs[0]).toBe("endpoint-104");
+    expect(syncs[99]).toBe("endpoint-005");
+  });
+
   test("commands enqueue plist and skip blank payloads", async () => {
     await seedDevice("udid-1", "SERIAL1");
     const plist = `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>CommandUUID</key><string>u1</string></dict></plist>`;

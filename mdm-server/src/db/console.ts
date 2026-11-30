@@ -402,7 +402,11 @@ export async function listDepTokens(db: Database) {
 }
 
 /** Queue rows for one device identifier (udid or enrollment id). */
-export async function queueForIdentifier(db: Database, deviceIdentifier: string) {
+export async function queueForIdentifier(
+  db: Database,
+  deviceIdentifier: string,
+  historyLimit = 100,
+) {
   const requests = await db
     .select()
     .from(schema.mdmCommandRequests)
@@ -413,11 +417,17 @@ export async function queueForIdentifier(db: Database, deviceIdentifier: string)
     .from(schema.mdmCommandHandlingRequests)
     .where(eq(schema.mdmCommandHandlingRequests.deviceIdentifier, deviceIdentifier))
     .orderBy(asc(schema.mdmCommandHandlingRequests.id));
+  // Newest first, capped: the history grows without bound.
   const histories = await db
-    .select()
+    .select({
+      requestType: schema.mdmCommandHistories.requestType,
+      commandUuid: schema.mdmCommandHistories.commandUuid,
+      createdAt: schema.mdmCommandHistories.createdAt,
+    })
     .from(schema.mdmCommandHistories)
     .where(eq(schema.mdmCommandHistories.deviceIdentifier, deviceIdentifier))
-    .orderBy(asc(schema.mdmCommandHistories.id));
+    .orderBy(desc(schema.mdmCommandHistories.id))
+    .limit(historyLimit);
   return { requests, handling, histories };
 }
 

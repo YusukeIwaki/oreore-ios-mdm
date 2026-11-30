@@ -118,7 +118,7 @@ export function CommandQueueView(options: {
       <h2>Command History</h2>
       {options.histories.length > 0 ? (
         <div class="list-group">
-          {options.histories.slice(-100).map((history) => (
+          {options.histories.map((history) => (
             <a
               href={`/commands/${history.commandUuid}`}
               class="list-group-item list-group-item-action"
@@ -325,7 +325,7 @@ export function DeviceShowPage(options: {
       <h2>DeclarativeManagement Synchronization History</h2>
       {options.syncHistories.length > 0 ? (
         <div class="list-group">
-          {[...options.syncHistories].reverse().map((history) => (
+          {options.syncHistories.map((history) => (
             <a
               href={`/devices/${options.udid}/synchronization_request_histories/${history.id}`}
               class="list-group-item list-group-item-action"
